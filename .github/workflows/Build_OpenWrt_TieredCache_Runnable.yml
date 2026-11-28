@@ -1,10 +1,10 @@
 #
 # 单平台编译工作流：ImmortalWrt X86_64
 # 依据 smallprogram/OpenWrtAction 的 Build_Multi_Platform(V6) 改写：
-#   1. 去掉多平台/多源码矩阵，改为你的单平台（immortalwrt master + x86_64 config）
-#   2. 不再依赖 compile_script/*.sh 外部脚本，全部逻辑内联，放进仓库 .github/workflows/ 即可运行
-#   3. 保留 V6 的核心机制：${{ github.workspace }} 大容量盘、磁盘清理、Docker 迁移 GHCR 整仓缓存、
-#      dl 与 git 时间戳回拨（防无谓重编）、失败自动重跑（run_attempt < 3）、SSH 调试
+# 1. 去掉多平台/多源码矩阵，改为你的单平台（immortalwrt master + x86_64 config）
+# 2. 不再依赖 compile_script/*.sh 外部脚本，全部逻辑内联，放进仓库 .github/workflows/ 即可运行
+# 3. 保留 V6 的核心机制：/workdir 大容量盘、磁盘清理、Docker 迁移 GHCR 整仓缓存、
+# dl 与 git 时间戳回拨（防无谓重编）、失败自动重跑（run_attempt < 3）、SSH 调试
 #
 
 name: Build_ImmortalWrt_X86
@@ -63,11 +63,11 @@ jobs:
     steps:
       - name: Init System
         run: |
-          sudo mkdir -p ${{ github.workspace }}
-          sudo chown -R $USER:$GROUPS ${{ github.workspace }}
-          sudo mkdir -p ${{ github.workspace }}/output
-          sudo chown -R $USER:$GROUPS ${{ github.workspace }}/output
-          ln -sf ${{ github.workspace }}/output $GITHUB_WORKSPACE/output
+          sudo mkdir -p /workdir
+          sudo chown -R $USER:$GROUPS /workdir
+          sudo mkdir -p /workdir/output
+          sudo chown -R $USER:$GROUPS /workdir/output
+          ln -sf /workdir/output $GITHUB_WORKSPACE/output
           df -hT
 
       - name: Checkout
@@ -76,10 +76,10 @@ jobs:
           ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Clone Source Code
-        working-directory: ${{ github.workspace }}
+        working-directory: /workdir
         run: |
           git clone -b ${{ env.REPO_BRANCH }} --single-branch ${{ env.REPO_URL }} ${{ env.SOURCE_DIR }}
-          ln -sf ${{ github.workspace }}/${{ env.SOURCE_DIR }} $GITHUB_WORKSPACE/${{ env.SOURCE_DIR }}
+          ln -sf /workdir/${{ env.SOURCE_DIR }} $GITHUB_WORKSPACE/${{ env.SOURCE_DIR }}
 
       - name: Apply Feeds Conf
         run: |
@@ -150,7 +150,7 @@ jobs:
 
       - name: Package Source
         id: source_package
-        working-directory: ${{ github.workspace }}
+        working-directory: /workdir
         run: |
           tar -czf output/output.tar.gz ${{ env.SOURCE_DIR }}/
           echo "SOURCE_PATH=$PWD" >> $GITHUB_OUTPUT
@@ -232,24 +232,24 @@ jobs:
         run: |
           sudo -E apt-get -qq update
           sudo -E apt-get -qq install build-essential libncurses-dev libncursesw5-dev libncurses5-dev libelf-dev zlib1g-dev libssl-dev libgmp3-dev libmpc-dev libmpfr-dev libltdl-dev libreadline-dev libtool libglib2.0-dev autoconf automake bison flex gawk gettext bzip2 ccache cmake cpio curl device-tree-compiler fastjar g++-multilib gcc-multilib git gperf haveged help2man intltool lib32gcc-s1 libc6-dev-i386 lrzsz mkisofs nano ninja-build p7zip p7zip-full patch pkgconf python3 python3-pyelftools python3-setuptools rsync scons squashfs-tools subversion swig texinfo upx-ucl unzip vim wget xmlto xxd yamllint
-
+          sudo mkdir -p /workdir
       - name: Initialization Directory
-        working-directory: ${{ github.workspace }}
+        working-directory: /workdir
         run: |
-          sudo mkdir -p ${{ github.workspace }}/${{ env.SOURCE_DIR }}
-          sudo mkdir -p ${{ github.workspace }}/download
-          sudo chown -R $USER:$GROUPS ${{ github.workspace }}/${{ env.SOURCE_DIR }}
-          sudo chown -R $USER:$GROUPS ${{ github.workspace }}/download
-          ln -sf ${{ github.workspace }}/${{ env.SOURCE_DIR }} $GITHUB_WORKSPACE/${{ env.SOURCE_DIR }}
-          ln -sf ${{ github.workspace }}/download $GITHUB_WORKSPACE/download
+          sudo mkdir -p /workdir/${{ env.SOURCE_DIR }}
+          sudo mkdir -p /workdir/download
+          sudo chown -R $USER:$GROUPS /workdir/${{ env.SOURCE_DIR }}
+          sudo chown -R $USER:$GROUPS /workdir/download
+          ln -sf /workdir/${{ env.SOURCE_DIR }} $GITHUB_WORKSPACE/${{ env.SOURCE_DIR }}
+          ln -sf /workdir/download $GITHUB_WORKSPACE/download
 
-      - name: Relocate Docker to ${{ github.workspace }}
+      - name: Relocate Docker to /workdir
         run: |
           echo "==== 停止 Docker 服务 ===="
           sudo systemctl stop docker
-          echo "==== 迁移 Docker 数据目录到 ${{ github.workspace }} ===="
-          sudo mkdir -p ${{ github.workspace }}/docker
-          echo '{"data-root": "${{ github.workspace }}/docker"}' | sudo tee /etc/docker/daemon.json
+          echo "==== 迁移 Docker 数据目录到 /workdir ===="
+          sudo mkdir -p /workdir/docker
+          echo '{"data-root": "/workdir/docker"}' | sudo tee /etc/docker/daemon.json
           echo "==== 重启 Docker 服务 ===="
           sudo systemctl start docker
           echo "==== 验证迁移结果 ===="
@@ -269,11 +269,11 @@ jobs:
           path: download
 
       - name: Extract Source
-        working-directory: ${{ github.workspace }}
+        working-directory: /workdir
         run: |
           tar -xzf download/output.tar.gz
           rm -f download/output.tar.gz
-          sudo chown -R $USER:$GROUPS ${{ github.workspace }}/${{ env.SOURCE_DIR }}
+          sudo chown -R $USER:$GROUPS /workdir/${{ env.SOURCE_DIR }}
 
       - name: Load Configuration
         run: |
@@ -283,26 +283,17 @@ jobs:
 
       - name: Git Restore Mtime And DL Restore Time
         run: |
-          cd ${{ github.workspace }}/${{ env.SOURCE_DIR }}
+          cd /workdir/${{ env.SOURCE_DIR }}
           echo "==== 遍历所有 Git 仓库并还原真实提交时间 ===="
           find . -name ".git" -type d | while read gitdir; do
               repo_dir=$(dirname "$gitdir")
               echo "-> 处理 Git 仓库: $repo_dir"
-              cd "${{ github.workspace }}/${{ env.SOURCE_DIR }}/$repo_dir"
-              git log --format=%at --name-only | perl -ane '
-                if (/^(\d+)$/) { $t = $1; }
-                elsif (/^(\S+)$/) {
-                  $f = $1;
-                  if (-e $f && !-d $f && !$seen{$f}) {
-                    utime($t, $t, $f);
-                    $seen{$f} = 1;
-                  }
-                }
-              '
-              cd ${{ github.workspace }}/${{ env.SOURCE_DIR }}
+              cd "/workdir/${{ env.SOURCE_DIR }}/$repo_dir"
+              git log --format=%at --name-only | perl -ane ' if (/^(\d+)$/) { $t = $1; } elsif (/^(\S+)$/) { $f = $1; if (-e $f && !-d $f && !$seen{$f}) { utime($t, $t, $f); $seen{$f} = 1; } } '
+              cd /workdir/${{ env.SOURCE_DIR }}
           done
           echo "==== 回拨 dl/ 时间戳，避免源码时间比下载文件新导致重编 ===="
-          find ${{ github.workspace }}/${{ env.SOURCE_DIR }}/dl -type f | xargs -r touch -t 200001010000
+          find /workdir/${{ env.SOURCE_DIR }}/dl -type f | xargs -r touch -t 200001010000
           echo "dl/ 时间戳回拨完成"
 
       - name: Restore Entire Cache from GHCR
@@ -315,7 +306,7 @@ jobs:
           echo "IMAGE_NAME=$IMAGE_NAME" >> $GITHUB_ENV
           if docker pull $IMAGE_NAME; then
             echo "==== 命中缓存，开始提取 ===="
-            cd ${{ github.workspace }}
+            cd /workdir
             docker create --name cache_container $IMAGE_NAME /bin/true
             docker export cache_container > cache_exported.tar
             docker rm cache_container
@@ -323,8 +314,8 @@ jobs:
             tar -xf cache_exported.tar --wildcards "op_cache_raw_*" || true
             if ls op_cache_raw_* > /dev/null 2>&1; then
               echo "==== 合并分块并还原到 ${{ env.SOURCE_DIR }} ===="
-              cat op_cache_raw_* | tar -I "zstd -T0" -xf - -C ${{ github.workspace }}/${{ env.SOURCE_DIR }}/
-              rm -f ${{ github.workspace }}/cache_exported.tar ${{ github.workspace }}/op_cache_raw_*
+              cat op_cache_raw_* | tar -I "zstd -T0" -xf - -C /workdir/${{ env.SOURCE_DIR }}/
+              rm -f /workdir/cache_exported.tar /workdir/op_cache_raw_*
               echo "缓存恢复完成"
             else
               echo "未找到有效缓存分块，本次为全新编译"
@@ -335,14 +326,14 @@ jobs:
           df -hT
 
       - name: SSH connection to Actions
-        uses: owsenthereal/action-upterm@v1
+        uses: owenthereal/action-upterm@v1
         if: (github.event.inputs.ssh == 'true' && github.event.inputs.ssh != 'false') || contains(github.event.action, 'ssh')
 
       - name: Compile Base (Tools, Toolchain)
         id: compile_base
         run: |
           cd ${{ env.SOURCE_DIR }}
-          touch ${{ github.workspace }}/base_compilation_marker
+          touch /workdir/base_compilation_marker
           echo "==== 开始 download ===="
           for target in "tools/download" "toolchain/download"; do
               echo "==== 正在执行 download $target ===="
@@ -364,16 +355,16 @@ jobs:
         if: steps.compile_base.outcome == 'success'
         run: |
           echo "==== 检测 Base 阶段是否有新增 stamp ===="
-          cd ${{ github.workspace }}
+          cd /workdir
           IGNORE_PATTERN="staging_dir/host/stamp/\.tools_compile_|staging_dir/target-[^/]+/stamp/\.target_prereq$|staging_dir/host/stamp/\.(zstd|flock|libdeflate|pkgconf|xz|tar|patch|m4)_"
-          CHANGED_BASE=$(find ${{ env.SOURCE_DIR }}/build_dir ${{ env.SOURCE_DIR }}/staging_dir -type f -newer ${{ github.workspace }}/base_compilation_marker -path "*/stamp/*" 2>/dev/null | grep -E -v "$IGNORE_PATTERN" | wc -l)
+          CHANGED_BASE=$(find ${{ env.SOURCE_DIR }}/build_dir ${{ env.SOURCE_DIR }}/staging_dir -type f -newer /workdir/base_compilation_marker -path "*/stamp/*" 2>/dev/null | grep -E -v "$IGNORE_PATTERN" | wc -l)
           echo "--- 发现 $CHANGED_BASE 个新 stamp 文件 ---"
           if [ "$CHANGED_BASE" -eq 0 ]; then
               echo "Base 阶段命中旧缓存，跳过本次 Checkpoint 存档"
               exit 0
           fi
           echo "==== 回拨 dl/ 时间戳（防止新下载文件比缓存 stamp 新导致重编）===="
-          find ${{ github.workspace }}/${{ env.SOURCE_DIR }}/dl -type f | xargs -r touch -t 200001010000
+          find /workdir/${{ env.SOURCE_DIR }}/dl -type f | xargs -r touch -t 200001010000
           df -hT
           echo "==== 修剪冗余版本目录 ===="
           for linux_dir in ${{ env.SOURCE_DIR }}/build_dir/target-*/linux-*/; do
@@ -385,10 +376,10 @@ jobs:
               (cd ${{ env.SOURCE_DIR }}/staging_dir && ls -dt toolchain-* 2>/dev/null | tail -n +2 | xargs -I {} rm -rf "{}")
           fi
           echo "==== 打包并按 5GB 分块 ===="
-          cd ${{ github.workspace }}/${{ env.SOURCE_DIR }}
-          tar -I "zstd -T0 -10" -cf - build_dir staging_dir dl | split -a 3 -d -b 5000M - ${{ github.workspace }}/op_cache_raw_
+          cd /workdir/${{ env.SOURCE_DIR }}
+          tar -I "zstd -T0 -10" -cf - build_dir staging_dir dl | split -a 3 -d -b 5000M - /workdir/op_cache_raw_
           echo "==== 创建 Layer 隔离目录与 Dockerfile ===="
-          cd ${{ github.workspace }}
+          cd /workdir
           echo "FROM scratch" > Dockerfile
           count=1
           for f in op_cache_raw_*; do
@@ -416,7 +407,7 @@ jobs:
         continue-on-error: true
         if: ${{ !cancelled() }}
         run: |
-          cd ${{ github.workspace }}/${{ env.SOURCE_DIR }}
+          cd /workdir/${{ env.SOURCE_DIR }}
           timeout 25m make download -j8
 
       - name: Compile Packages and Firmware
@@ -425,7 +416,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cd ${{ github.workspace }}/${{ env.SOURCE_DIR }}
+          cd /workdir/${{ env.SOURCE_DIR }}
           df -h
           if [[ ${{ fromJSON(github.run_attempt) }} == 3 ]]; then
               make -j$(nproc) V=s
@@ -439,10 +430,10 @@ jobs:
         id: organize
         if: steps.compile.outcome == 'success' && env.UPLOAD_FIRMWARE == 'true' && ! cancelled()
         run: |
-          cd ${{ github.workspace }}/${{ env.SOURCE_DIR }}/bin/targets/*/*
+          cd /workdir/${{ env.SOURCE_DIR }}/bin/targets/*/*
           mkdir -p feeds_packages
           firmware_path=$PWD
-          cd ${{ github.workspace }}/${{ env.SOURCE_DIR }}/bin/packages/*/
+          cd /workdir/${{ env.SOURCE_DIR }}/bin/packages/*/
           mv * $firmware_path/feeds_packages
           cd $firmware_path
           zip -r buildinfo_${{ env.RELEASE_TAG }}.zip */
@@ -473,7 +464,7 @@ jobs:
         if: steps.compile.outcome == 'success' && env.UPLOAD_BIN_DIR == 'true' && ! cancelled()
         with:
           name: ${{ env.RELEASE_TAG }}_bin
-          path: ${{ github.workspace }}/${{ env.SOURCE_DIR }}/bin
+          path: /workdir/${{ env.SOURCE_DIR }}/bin
           overwrite: true
 
   rerun-failed-jobs:
@@ -513,9 +504,9 @@ jobs:
 
       # 如需触发缓存更新联动，去掉下面注释即可（原稿中被注释掉的 Trigger Cache Update）
       # - name: Trigger Cache Update
-      #   if: ${{ needs.rerun-failed-jobs.result == 'skipped' }}
-      #   uses: peter-evans/repository-dispatch@v3
-      #   with:
-      #     token: ${{ github.token }}
-      #     event-type: openwrt_cache_update_v6
-      #     client-payload: '{"force_rebuild": "false"}'
+      # if: ${{ needs.rerun-failed-jobs.result == 'skipped' }}
+      # uses: peter-evans/repository-dispatch@v3
+      # with:
+      # token: ${{ github.token }}
+      # event-type: openwrt_cache_update_v6
+      # client-payload: '{"force_rebuild": "false"}'
