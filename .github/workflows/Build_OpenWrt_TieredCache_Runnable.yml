@@ -1,4 +1,4 @@
-#
+8#
 # 单平台编译工作流：ImmortalWrt X86_64
 # 依据 smallprogram/OpenWrtAction 的 Build_Multi_Platform(V6) 改写：
 #   1. 去掉多平台/多源码矩阵，改为你的单平台（immortalwrt master + x86_64 config）
@@ -237,7 +237,8 @@ jobs:
         working-directory: /workdir
         run: |
         
-          sudo mkdir -p /workdir mkdir -p /workdir/${{ env.SOURCE_DIR }}
+          sudo mkdir -p /workdir
+          sodo mkdir -p /workdir/${{ env.SOURCE_DIR }}
           sudo mkdir -p /workdir/download
           sudo chown -R $USER:$GROUPS /workdir/${{ env.SOURCE_DIR }}
           sudo chown -R $USER:$GROUPS /workdir/download
