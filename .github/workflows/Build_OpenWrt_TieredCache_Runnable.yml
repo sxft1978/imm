@@ -1,10 +1,10 @@
 #
 # 单平台编译工作流：ImmortalWrt X86_64
 # 依据 smallprogram/OpenWrtAction 的 Build_Multi_Platform(V6) 改写：
-# 1. 去掉多平台/多源码矩阵，改为你的单平台（immortalwrt master + x86_64 config）
-# 2. 不再依赖 compile_script/*.sh 外部脚本，全部逻辑内联，放进仓库 .github/workflows/ 即可运行
-# 3. 保留 V6 的核心机制：/workdir 大容量盘、磁盘清理、Docker 迁移 GHCR 整仓缓存、
-# dl 与 git 时间戳回拨（防无谓重编）、失败自动重跑（run_attempt < 3）、SSH 调试
+#   1. 去掉多平台/多源码矩阵，改为你的单平台（immortalwrt master + x86_64 config）
+#   2. 不再依赖 compile_script/*.sh 外部脚本，全部逻辑内联，放进仓库 .github/workflows/ 即可运行
+#   3. 保留 V6 的核心机制：/workdir 大容量盘、磁盘清理、Docker 迁移 GHCR 整仓缓存、
+#      dl 与 git 时间戳回拨（防无谓重编）、失败自动重跑（run_attempt < 3）、SSH 调试
 #
 
 name: Build_ImmortalWrt_X86
@@ -64,10 +64,10 @@ jobs:
       - name: Init System
         run: |
           sudo mkdir -p /workdir
-          sudo chown -R "$USER":"$USER" /workdir
+          sudo chown -R $USER:$GROUPS /workdir
           sudo mkdir -p /workdir/output
-          sudo chown -R "$USER":"$USER" /workdir/output
-          ln -sfn /workdir/output $GITHUB_WORKSPACE/output
+          sudo chown -R $USER:$GROUPS /workdir/output
+          ln -sf /workdir/output $GITHUB_WORKSPACE/output
           df -hT
 
       - name: Checkout
@@ -234,24 +234,16 @@ jobs:
           sudo -E apt-get -qq install build-essential libncurses-dev libncursesw5-dev libncurses5-dev libelf-dev zlib1g-dev libssl-dev libgmp3-dev libmpc-dev libmpfr-dev libltdl-dev libreadline-dev libtool libglib2.0-dev autoconf automake bison flex gawk gettext bzip2 ccache cmake cpio curl device-tree-compiler fastjar g++-multilib gcc-multilib git gperf haveged help2man intltool lib32gcc-s1 libc6-dev-i386 lrzsz mkisofs nano ninja-build p7zip p7zip-full patch pkgconf python3 python3-pyelftools python3-setuptools rsync scons squashfs-tools subversion swig texinfo upx-ucl unzip vim wget xmlto xxd yamllint
 
       - name: Initialization Directory
+        working-directory: /workdir
         run: |
-          # /workdir 在 Build 这台全新 Runner 上由镜像预置且属 root，
-          # 原稿只 chown 了子目录，导致后续写 /workdir 根下文件全部 Permission denied。
-          # 这里先授权 /workdir 顶层本身，再处理子目录。
           sudo mkdir -p /workdir
-          sudo chown "$USER":"$USER" /workdir
-          sudo chmod 775 /workdir
-          sudo mkdir -p /workdir/output
-          sudo chown "$USER":"$USER" /workdir/output
+          sudo chown -R $USER:$GROUPS /workdir
           sudo mkdir -p /workdir/${{ env.SOURCE_DIR }}
           sudo mkdir -p /workdir/download
-          sudo chown -R "$USER":"$USER" /workdir/${{ env.SOURCE_DIR }}
-          sudo chown -R "$USER":"$USER" /workdir/download
-          ln -sfn /workdir/output $GITHUB_WORKSPACE/output
-          ln -sfn /workdir/${{ env.SOURCE_DIR }} $GITHUB_WORKSPACE/${{ env.SOURCE_DIR }}
-          ln -sfn /workdir/download $GITHUB_WORKSPACE/download
-          ls -ld /workdir /workdir/output /workdir/${{ env.SOURCE_DIR }}
-          df -hT
+          sudo chown -R $USER:$GROUPS /workdir/${{ env.SOURCE_DIR }}
+          sudo chown -R $USER:$GROUPS /workdir/download
+          ln -sf /workdir/${{ env.SOURCE_DIR }} $GITHUB_WORKSPACE/${{ env.SOURCE_DIR }}
+          ln -sf /workdir/download $GITHUB_WORKSPACE/download
 
       - name: Relocate Docker to /workdir
         run: |
@@ -283,7 +275,7 @@ jobs:
         run: |
           tar -xzf download/output.tar.gz
           rm -f download/output.tar.gz
-          sudo chown -R "$USER":"$USER" /workdir/${{ env.SOURCE_DIR }}
+          sudo chown -R $USER:$GROUPS /workdir/${{ env.SOURCE_DIR }}
 
       - name: Load Configuration
         run: |
@@ -299,7 +291,16 @@ jobs:
               repo_dir=$(dirname "$gitdir")
               echo "-> 处理 Git 仓库: $repo_dir"
               cd "/workdir/${{ env.SOURCE_DIR }}/$repo_dir"
-              git log --format=%at --name-only | perl -ane ' if (/^(\d+)$/) { $t = $1; } elsif (/^(\S+)$/) { $f = $1; if (-e $f && !-d $f && !$seen{$f}) { utime($t, $t, $f); $seen{$f} = 1; } } '
+              git log --format=%at --name-only | perl -ane '
+                if (/^(\d+)$/) { $t = $1; }
+                elsif (/^(\S+)$/) {
+                  $f = $1;
+                  if (-e $f && !-d $f && !$seen{$f}) {
+                    utime($t, $t, $f);
+                    $seen{$f} = 1;
+                  }
+                }
+              '
               cd /workdir/${{ env.SOURCE_DIR }}
           done
           echo "==== 回拨 dl/ 时间戳，避免源码时间比下载文件新导致重编 ===="
@@ -336,21 +337,14 @@ jobs:
           df -hT
 
       - name: SSH connection to Actions
-        uses: owenthereal/action-upterm@v1
+        uses: owsenthereal/action-upterm@v1
         if: (github.event.inputs.ssh == 'true' && github.event.inputs.ssh != 'false') || contains(github.event.action, 'ssh')
 
       - name: Compile Base (Tools, Toolchain)
         id: compile_base
         run: |
           cd ${{ env.SOURCE_DIR }}
-          # 基线时间戳标记：优先写 /workdir，万一仍不可写则退回工作区，不因此中断编译
-          if touch /workdir/base_compilation_marker 2>/dev/null; then
-            echo 'BASE_MARKER=/workdir/base_compilation_marker' >> $GITHUB_ENV
-          else
-            echo '==== /workdir 标记文件写入失败，改用 $GITHUB_WORKSPACE ===='
-            touch "$GITHUB_WORKSPACE/base_compilation_marker"
-            echo 'BASE_MARKER=$GITHUB_WORKSPACE/base_compilation_marker' >> $GITHUB_ENV
-          fi
+          touch /workdir/base_compilation_marker
           echo "==== 开始 download ===="
           for target in "tools/download" "toolchain/download"; do
               echo "==== 正在执行 download $target ===="
@@ -374,7 +368,7 @@ jobs:
           echo "==== 检测 Base 阶段是否有新增 stamp ===="
           cd /workdir
           IGNORE_PATTERN="staging_dir/host/stamp/\.tools_compile_|staging_dir/target-[^/]+/stamp/\.target_prereq$|staging_dir/host/stamp/\.(zstd|flock|libdeflate|pkgconf|xz|tar|patch|m4)_"
-          CHANGED_BASE=$(find ${{ env.SOURCE_DIR }}/build_dir ${{ env.SOURCE_DIR }}/staging_dir -type f -newer "${BASE_MARKER:-/workdir/base_compilation_marker}" -path "*/stamp/*" 2>/dev/null | grep -E -v "$IGNORE_PATTERN" | wc -l)
+          CHANGED_BASE=$(find ${{ env.SOURCE_DIR }}/build_dir ${{ env.SOURCE_DIR }}/staging_dir -type f -newer /workdir/base_compilation_marker -path "*/stamp/*" 2>/dev/null | grep -E -v "$IGNORE_PATTERN" | wc -l)
           echo "--- 发现 $CHANGED_BASE 个新 stamp 文件 ---"
           if [ "$CHANGED_BASE" -eq 0 ]; then
               echo "Base 阶段命中旧缓存，跳过本次 Checkpoint 存档"
@@ -521,9 +515,9 @@ jobs:
 
       # 如需触发缓存更新联动，去掉下面注释即可（原稿中被注释掉的 Trigger Cache Update）
       # - name: Trigger Cache Update
-      # if: ${{ needs.rerun-failed-jobs.result == 'skipped' }}
-      # uses: peter-evans/repository-dispatch@v3
-      # with:
-      # token: ${{ github.token }}
-      # event-type: openwrt_cache_update_v6
-      # client-payload: '{"force_rebuild": "false"}'
+      #   if: ${{ needs.rerun-failed-jobs.result == 'skipped' }}
+      #   uses: peter-evans/repository-dispatch@v3
+      #   with:
+      #     token: ${{ github.token }}
+      #     event-type: openwrt_cache_update_v6
+      #     client-payload: '{"force_rebuild": "false"}'
