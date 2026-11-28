@@ -333,7 +333,7 @@ jobs:
         id: compile_base
         run: |
           cd ${{ env.SOURCE_DIR }}
-          touch /workdir/base_compilation_marker
+          sudo touch /workdir/base_compilation_marker
           echo "==== 开始 download ===="
           for target in "tools/download" "toolchain/download"; do
               echo "==== 正在执行 download $target ===="
