@@ -64,10 +64,10 @@ jobs:
       - name: Init System
         run: |
           sudo mkdir -p /workdir
-          sudo chown -R $USER:$GROUPS /workdir
+          sudo chown -R "$USER":"$USER" /workdir
           sudo mkdir -p /workdir/output
-          sudo chown -R $USER:$GROUPS /workdir/output
-          ln -sf /workdir/output $GITHUB_WORKSPACE/output
+          sudo chown -R "$USER":"$USER" /workdir/output
+          ln -sfn /workdir/output $GITHUB_WORKSPACE/output
           df -hT
 
       - name: Checkout
@@ -232,16 +232,26 @@ jobs:
         run: |
           sudo -E apt-get -qq update
           sudo -E apt-get -qq install build-essential libncurses-dev libncursesw5-dev libncurses5-dev libelf-dev zlib1g-dev libssl-dev libgmp3-dev libmpc-dev libmpfr-dev libltdl-dev libreadline-dev libtool libglib2.0-dev autoconf automake bison flex gawk gettext bzip2 ccache cmake cpio curl device-tree-compiler fastjar g++-multilib gcc-multilib git gperf haveged help2man intltool lib32gcc-s1 libc6-dev-i386 lrzsz mkisofs nano ninja-build p7zip p7zip-full patch pkgconf python3 python3-pyelftools python3-setuptools rsync scons squashfs-tools subversion swig texinfo upx-ucl unzip vim wget xmlto xxd yamllint
-          sudo mkdir -p /workdir
+
       - name: Initialization Directory
-        working-directory: /workdir
         run: |
+          # /workdir 在 Build 这台全新 Runner 上由镜像预置且属 root，
+          # 原稿只 chown 了子目录，导致后续写 /workdir 根下文件全部 Permission denied。
+          # 这里先授权 /workdir 顶层本身，再处理子目录。
+          sudo mkdir -p /workdir
+          sudo chown "$USER":"$USER" /workdir
+          sudo chmod 775 /workdir
+          sudo mkdir -p /workdir/output
+          sudo chown "$USER":"$USER" /workdir/output
           sudo mkdir -p /workdir/${{ env.SOURCE_DIR }}
           sudo mkdir -p /workdir/download
-          sudo chown -R $USER:$GROUPS /workdir/${{ env.SOURCE_DIR }}
-          sudo chown -R $USER:$GROUPS /workdir/download
-          ln -sf /workdir/${{ env.SOURCE_DIR }} $GITHUB_WORKSPACE/${{ env.SOURCE_DIR }}
-          ln -sf /workdir/download $GITHUB_WORKSPACE/download
+          sudo chown -R "$USER":"$USER" /workdir/${{ env.SOURCE_DIR }}
+          sudo chown -R "$USER":"$USER" /workdir/download
+          ln -sfn /workdir/output $GITHUB_WORKSPACE/output
+          ln -sfn /workdir/${{ env.SOURCE_DIR }} $GITHUB_WORKSPACE/${{ env.SOURCE_DIR }}
+          ln -sfn /workdir/download $GITHUB_WORKSPACE/download
+          ls -ld /workdir /workdir/output /workdir/${{ env.SOURCE_DIR }}
+          df -hT
 
       - name: Relocate Docker to /workdir
         run: |
@@ -273,7 +283,7 @@ jobs:
         run: |
           tar -xzf download/output.tar.gz
           rm -f download/output.tar.gz
-          sudo chown -R $USER:$GROUPS /workdir/${{ env.SOURCE_DIR }}
+          sudo chown -R "$USER":"$USER" /workdir/${{ env.SOURCE_DIR }}
 
       - name: Load Configuration
         run: |
@@ -333,7 +343,14 @@ jobs:
         id: compile_base
         run: |
           cd ${{ env.SOURCE_DIR }}
-          sudo touch /workdir/base_compilation_marker
+          # 基线时间戳标记：优先写 /workdir，万一仍不可写则退回工作区，不因此中断编译
+          if touch /workdir/base_compilation_marker 2>/dev/null; then
+            echo 'BASE_MARKER=/workdir/base_compilation_marker' >> $GITHUB_ENV
+          else
+            echo '==== /workdir 标记文件写入失败，改用 $GITHUB_WORKSPACE ===='
+            touch "$GITHUB_WORKSPACE/base_compilation_marker"
+            echo 'BASE_MARKER=$GITHUB_WORKSPACE/base_compilation_marker' >> $GITHUB_ENV
+          fi
           echo "==== 开始 download ===="
           for target in "tools/download" "toolchain/download"; do
               echo "==== 正在执行 download $target ===="
@@ -357,7 +374,7 @@ jobs:
           echo "==== 检测 Base 阶段是否有新增 stamp ===="
           cd /workdir
           IGNORE_PATTERN="staging_dir/host/stamp/\.tools_compile_|staging_dir/target-[^/]+/stamp/\.target_prereq$|staging_dir/host/stamp/\.(zstd|flock|libdeflate|pkgconf|xz|tar|patch|m4)_"
-          CHANGED_BASE=$(find ${{ env.SOURCE_DIR }}/build_dir ${{ env.SOURCE_DIR }}/staging_dir -type f -newer /workdir/base_compilation_marker -path "*/stamp/*" 2>/dev/null | grep -E -v "$IGNORE_PATTERN" | wc -l)
+          CHANGED_BASE=$(find ${{ env.SOURCE_DIR }}/build_dir ${{ env.SOURCE_DIR }}/staging_dir -type f -newer "${BASE_MARKER:-/workdir/base_compilation_marker}" -path "*/stamp/*" 2>/dev/null | grep -E -v "$IGNORE_PATTERN" | wc -l)
           echo "--- 发现 $CHANGED_BASE 个新 stamp 文件 ---"
           if [ "$CHANGED_BASE" -eq 0 ]; then
               echo "Base 阶段命中旧缓存，跳过本次 Checkpoint 存档"
