@@ -236,7 +236,8 @@ jobs:
       - name: Initialization Directory
         working-directory: /workdir
         run: |
-          sudo mkdir -p /workdir/${{ env.SOURCE_DIR }}
+        
+          sudo mkdir -p /workdir mkdir -p /workdir/${{ env.SOURCE_DIR }}
           sudo mkdir -p /workdir/download
           sudo chown -R $USER:$GROUPS /workdir/${{ env.SOURCE_DIR }}
           sudo chown -R $USER:$GROUPS /workdir/download
