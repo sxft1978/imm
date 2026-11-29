@@ -80,7 +80,7 @@ jobs:
         run: |
           git clone -b ${{ env.REPO_BRANCH }} --single-branch ${{ env.REPO_URL }} ${{ env.SOURCE_DIR }}
           ln -sf /workdir/${{ env.SOURCE_DIR }} $GITHUB_WORKSPACE/${{ env.SOURCE_DIR }}
-          ls /workdir/openwrt/
+          ls $GITHUB_WORKSPACE/${{ env.SOURCE_DIR }}
           pwd
 
       - name: Apply Feeds Conf
