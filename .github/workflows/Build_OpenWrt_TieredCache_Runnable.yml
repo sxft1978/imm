@@ -107,16 +107,6 @@ jobs:
           cd ${{ env.SOURCE_DIR }}
           ./scripts/feeds update -a
 
-      - name: Run DIY Part 2 Script
-        run: |
-          if [ -f "$GITHUB_WORKSPACE/${{ env.DIY_P2_SH }}" ]; then
-            chmod +x $GITHUB_WORKSPACE/${{ env.DIY_P2_SH }}
-            cd ${{ env.SOURCE_DIR }}
-            $GITHUB_WORKSPACE/${{ env.DIY_P2_SH }}
-          else
-            echo "未找到 ${{ env.DIY_P2_SH }}，跳过"
-          fi
-
       - name: Install Feeds
         run: |
           cd ${{ env.SOURCE_DIR }}
@@ -127,6 +117,13 @@ jobs:
           cp -f $GITHUB_WORKSPACE/${{ env.CONFIG_FILE }} ${{ env.SOURCE_DIR }}/.config
           cd ${{ env.SOURCE_DIR }}
           make defconfig
+          if [ -f "$GITHUB_WORKSPACE/${{ env.DIY_P2_SH }}" ]; then
+            chmod +x $GITHUB_WORKSPACE/${{ env.DIY_P2_SH }}
+            cd ${{ env.SOURCE_DIR }}
+            $GITHUB_WORKSPACE/${{ env.DIY_P2_SH }}
+          else
+            echo "未找到 ${{ env.DIY_P2_SH }}，跳过"
+          fi
 
       - name: Generate Git Log And Release Body
         run: |
