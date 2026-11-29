@@ -421,6 +421,7 @@ jobs:
         run: |
           cd /workdir/${{ env.SOURCE_DIR }}
           timeout 25m make download -j8
+          ls $GITHUB_WORKSPACE/${{ env.SOURCE_DIR }}
 
       - name: Compile Packages and Firmware
         id: compile
