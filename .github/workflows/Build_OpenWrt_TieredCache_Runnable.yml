@@ -428,8 +428,6 @@ jobs:
           find dl -size -1024c -exec rm -f {} \;
           sleep 10
           done
-    
-    ls $GITHUB_WORKSPACE/${{ env.SOURCE_DIR }}
           ls $GITHUB_WORKSPACE/${{ env.SOURCE_DIR }}
 
       - name: Compile Packages and Firmware
