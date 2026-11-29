@@ -111,13 +111,8 @@ jobs:
         run: |
           cd ${{ env.SOURCE_DIR }}
           ./scripts/feeds install -a
-
-      - name: Load Custom Configuration
-        run: |
-          cp -f $GITHUB_WORKSPACE/${{ env.CONFIG_FILE }} ${{ env.SOURCE_DIR }}/.config
-          cd ${{ env.SOURCE_DIR }}
-          make defconfig
-          if [ -f "$GITHUB_WORKSPACE/${{ env.DIY_P2_SH }}" ]; then
+          
+           if [ -f "$GITHUB_WORKSPACE/${{ env.DIY_P2_SH }}" ]; then
             chmod +x $GITHUB_WORKSPACE/${{ env.DIY_P2_SH }}
             cd ${{ env.SOURCE_DIR }}
             $GITHUB_WORKSPACE/${{ env.DIY_P2_SH }}
@@ -125,6 +120,12 @@ jobs:
             echo "未找到 ${{ env.DIY_P2_SH }}，跳过"
           fi
 
+      - name: Load Custom Configuration
+        run: |
+          cp -f $GITHUB_WORKSPACE/${{ env.CONFIG_FILE }} ${{ env.SOURCE_DIR }}/.config
+          cd ${{ env.SOURCE_DIR }}
+          make defconfig
+        
       - name: Generate Git Log And Release Body
         run: |
           cd $GITHUB_WORKSPACE/${{ env.SOURCE_DIR }}
