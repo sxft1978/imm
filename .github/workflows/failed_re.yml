@@ -2,7 +2,7 @@ name: 失败自动重试（ImmortalWrt）
 
 on:
   workflow_run:
-    workflows: ["ImmortalWrt_Build_qianwen.yml"]  # 直接锁定你的主工作流文件名
+    workflows: ["ImmBuild_qianwen_new.yml]  # 直接锁定你的主工作流文件名
     types: [completed]
 
 permissions:
