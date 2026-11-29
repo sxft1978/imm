@@ -109,7 +109,7 @@ jobs:
 
       - name: Install Feeds
         run: |
-          cd ${{ env.SOURCE_DIR }}
+          cd /workdir/${{ env.SOURCE_DIR }}
           ./scripts/feeds install -a
           
            if [ -f "$GITHUB_WORKSPACE/${{ env.DIY_P2_SH }}" ]; then
