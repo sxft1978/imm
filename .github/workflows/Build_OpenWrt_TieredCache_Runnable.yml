@@ -83,14 +83,7 @@ jobs:
           ls $GITHUB_WORKSPACE/${{ env.SOURCE_DIR }}
           pwd
 
-      - name: Apply Feeds Conf
-        run: |
-          if [ -f "$GITHUB_WORKSPACE/${{ env.FEEDS_CONF }}" ]; then
-            cp -f $GITHUB_WORKSPACE/${{ env.FEEDS_CONF }} ${{ env.SOURCE_DIR }}/feeds.conf.default
-            echo "feeds.conf.default 已替换为自定义 feeds 配置"
-          else
-            echo "未找到 ${{ env.FEEDS_CONF }}，使用源码自带 feeds 配置"
-          fi
+  
 
       - name: Run DIY Part 1 Script
         run: |
@@ -109,16 +102,17 @@ jobs:
 
       - name: Install Feeds
         run: |
-          cd /workdir/${{ env.SOURCE_DIR }}
+          cd ${{ env.SOURCE_DIR }}
           ./scripts/feeds install -a
-          
+      - name: Run DIY Part 2 Script 
+        run: |
            if [ -f "$GITHUB_WORKSPACE/${{ env.DIY_P2_SH }}" ]; then
             chmod +x $GITHUB_WORKSPACE/${{ env.DIY_P2_SH }}
             cd ${{ env.SOURCE_DIR }}
             $GITHUB_WORKSPACE/${{ env.DIY_P2_SH }}
-          else
-            echo "未找到 ${{ env.DIY_P2_SH }}，跳过"
-          fi
+           else
+           echo "未找到 ${{ env.DIY_P2_SH }}，跳过"
+           fi
 
       - name: Load Custom Configuration
         run: |
