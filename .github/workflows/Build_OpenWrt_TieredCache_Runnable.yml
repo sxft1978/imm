@@ -510,7 +510,7 @@ jobs:
         uses: peter-evans/repository-dispatch@v3
         with:
           token: ${{ secrets.MY_SECRET_PAT }}
-          repository: smallprogram/MyAction
+          repository: sxft1978/MyAction
           event-type: openwrt_compilation_completed
           client-payload: '{"release_tag": "${{ needs.job_init.outputs.release_tag }}", "run_id": "${{ github.run_id }}", "attempt": "${{ github.run_attempt }}"}'
 
