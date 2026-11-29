@@ -151,7 +151,7 @@ inject_banip
 # 4. 配置 SSH 双端口
 configure_ssh
 
-chmod +x files/etc/uci-defaults/99-custom-settings
+chmod +x $PATCHES_SRC_DIR/files/etc/uci-defaults/99-custom-settings
 
 
 # ============================================================
