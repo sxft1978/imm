@@ -420,7 +420,16 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           cd /workdir/${{ env.SOURCE_DIR }}
-          timeout 25m make download -j8
+          # 循环重试 3 次
+          for i in 1 2 3; do
+          echo "=== 尝试下载源码 (第 $i 次) ==="
+          make download -j2 V=s && break
+          echo "=== 下载失败，清理残缺文件并重试... ==="
+          find dl -size -1024c -exec rm -f {} \;
+          sleep 10
+          done
+    
+    ls $GITHUB_WORKSPACE/${{ env.SOURCE_DIR }}
           ls $GITHUB_WORKSPACE/${{ env.SOURCE_DIR }}
 
       - name: Compile Packages and Firmware
