@@ -107,7 +107,8 @@ jobs:
           
       - name: Run DIY Part 2 Script 
         run: |
-           mv file  ls $GITHUB_WORKSPACE/${{ env.SOURCE_DIR }}
+           ls
+           mv files  $GITHUB_WORKSPACE/${{ env.SOURCE_DIR }}
            if [ -f "$GITHUB_WORKSPACE/${{ env.DIY_P2_SH }}" ]; then
             chmod +x $GITHUB_WORKSPACE/${{ env.DIY_P2_SH }}
             cd ${{ env.SOURCE_DIR }}
