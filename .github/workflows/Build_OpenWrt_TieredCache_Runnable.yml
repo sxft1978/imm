@@ -94,7 +94,7 @@ jobs:
           else
             echo "未找到 ${{ env.DIY_P1_SH }}，跳过"
           fi
-
+   
       - name: Update Feeds
         run: |
           cd ${{ env.SOURCE_DIR }}
@@ -104,8 +104,10 @@ jobs:
         run: |
           cd ${{ env.SOURCE_DIR }}
           ./scripts/feeds install -a
+          
       - name: Run DIY Part 2 Script 
         run: |
+           mv file  ls $GITHUB_WORKSPACE/${{ env.SOURCE_DIR }}
            if [ -f "$GITHUB_WORKSPACE/${{ env.DIY_P2_SH }}" ]; then
             chmod +x $GITHUB_WORKSPACE/${{ env.DIY_P2_SH }}
             cd ${{ env.SOURCE_DIR }}
