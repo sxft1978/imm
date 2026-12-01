@@ -12,7 +12,7 @@ if [ -d "/etc/opkg" ]; then
 elif [ -d "/etc/apk" ]; then
     FEEDS_DIR="/etc/apk/repositories.d"
     CUSTOM_FEEDS="$FEEDS_DIR/customfeeds.list"
-    DIST_FEEDS="$FEEDS_DIR/distfeeds.conf"
+    DIST_FEEDS="$FEEDS_DIR/distfeeds.list"
     #mkdir -p "$FEEDS_DIR"
 else
     echo "ERROR: no opkg or apk found" >&2
