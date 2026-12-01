@@ -511,7 +511,7 @@ jobs:
       - name: Trigger Release Update
         uses: peter-evans/repository-dispatch@v3
         with:
-          token: {{ secrets. GITHUB_TOKEN}}
+          token:  $ {{ secrets. GITHUB_TOKEN}}
           repository: sxft1978/MyAction
           event-type: openwrt_compilation_completed
     # 正确：使用单引号包裹，内部使用双引号，确保变量展开后是合法的 JSON
