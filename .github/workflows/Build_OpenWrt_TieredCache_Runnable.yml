@@ -1,5 +1,5 @@
 #
-# 单平台编译工作流：ImmortalWrt X86_64
+# 单平台编译工作流：ImmortalWrt X86_64 
 # 依据 smallprogram/OpenWrtAction 的 Build_Multi_Platform(V6) 改写：
 #   1. 去掉多平台/多源码矩阵，改为你的单平台（immortalwrt master + x86_64 config）
 #   2. 不再依赖 compile_script/*.sh 外部脚本，全部逻辑内联，放进仓库 .github/workflows/ 即可运行
