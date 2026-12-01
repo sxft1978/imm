@@ -509,13 +509,13 @@ jobs:
 
       # 编译收尾后向外部仓库发送联动事件（与 V6 原稿 final-execution-jobs 一致）
       - name: Trigger Release Update
-  uses: peter-evans/repository-dispatch@v3
-  with:
-    token: ${{ secrets.REPO_ACCESS_TOKEN }}
-    repository: sxft1978/MyAction
-    event-type: openwrt_compilation_completed
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ secrets.REPO_ACCESS_TOKEN }}
+          repository: sxft1978/MyAction
+          event-type: openwrt_compilation_completed
     # 正确：使用单引号包裹，内部使用双引号，确保变量展开后是合法的 JSON
-    client-payload: '{"release_tag": "${{ env.RELEASE_TAG }}", "run_id": "${{ github.run_id }}", "attempt": "${{ github.run_attempt }}"}'
+          client-payload: '{"release_tag": "${{ env.RELEASE_TAG }}", "run_id": "${{ github.run_id }}", "attempt": "${{ github.run_attempt }}"}'
 
       # 如需触发缓存更新联动，去掉下面注释即可（原稿中被注释掉的 Trigger Cache Update）
       # - name: Trigger Cache Update
