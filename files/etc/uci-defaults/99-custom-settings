@@ -50,9 +50,17 @@ uci set network.lan.netmask='255.255.255.0'
 uci set network.lan.gateway='192.168.1.1'
 uci set network.lan.dns='192.168.1.1'
 uci commit network
+# ==================== 5. 配置 Docker 镜像源 ====================
+# 追加镜像源到 UCI 配置 (防止重复添加)
+uci add_list dockerd.globals.registry_mirrors='https://docker.xuanyuan.me' || true
+uci add_list dockerd.globals.registry_mirrors='https://docker.1ms.run' || true
+# 提交 Docker 配置
+uci commit dockerd
 
-# ========= 5 重启网络使配置生效果 =========
-/etc/inti.d/network restart
+# ==================== 6. 重启服务使配置生效 ====================
+/etc/init.d/network restart
+ 如果固件中默认开启了 Docker，可以在此处重启它
+/etc/init.d/dockerd restart
 
 
 exit 0
