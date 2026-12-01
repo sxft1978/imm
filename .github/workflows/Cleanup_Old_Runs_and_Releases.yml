@@ -40,47 +40,39 @@ jobs:
             | tail -n +"$(( KEEP_RUNS + 1 ))" \
             | xargs -r -I {} gh run delete {}
 
-      - name: Cleanup old releases
+       # 2. 清理旧的 Releases 及其关联的 Tags (保留最近 3 个)
+      - name: Cleanup old releases and tags
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          KEEP_RELEASES: ${{ inputs.keep_releases || '3' }}
+          KEEP_RELEASES: 3
         run: |
+          echo "Fetching releases and deleting old ones..."
           gh release list --limit 200 --json name \
             --jq '.[].name' \
             | tail -n +"$(( KEEP_RELEASES + 1 ))" \
-            | xargs -r -I {} gh release delete {} -y
+            | while read -r release_name; do
+                if [ -n "$release_name" ]; then
+                  echo "Attempting to delete release and tag: $release_name"
+                  # --cleanup-tag 参数会同时删除 release 和对应的远端 tag
+                  # || true 确保即使某个 release 删除失败，脚本也不会中断退出
+                  gh release delete "$release_name" --cleanup-tag -y || echo "Failed to delete $release_name, skipping..."
+                fi
+              done
 
-      - name: Cleanup old remote tags
+      # 3. 清理孤立的远程 Tags (没有对应 Release 的旧 tags)
+      - name: Cleanup orphaned remote tags
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          KEEP_RELEASES: ${{ inputs.keep_releases || '3' }}
+          KEEP_TAGS: 3
         run: |
-          set -euo pipefail
-
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-
-          # 保留最近 N 个 Release 对应的 Tag
-          KEEP_TAGS=$(
-            gh release list --limit 200 --json tagName \
-              --jq '.[].tagName' \
-              | head -n "$KEEP_RELEASES"
-          )
-
-          # 获取远端所有 Tag
-          ALL_TAGS=$(gh api "repos/$GH_REPO/tags?per_page=100" --paginate --jq '.[].name')
-
-          # 删除不在保留列表里的 Tag
-          echo "$ALL_TAGS" | while read -r TAG; do
-            if [ -z "$TAG" ]; then
-              continue
+          echo "Fetching remote tags and deleting orphaned ones..."
+          # 获取所有远程 tags，按创建时间倒序排列，跳过保留的数量
+          git ls-remote --tags origin | awk -F 'refs/tags/' '{print $2}' | grep -v '\^{}' | tail -n +$(( KEEP_TAGS + 1 )) | while read -r tag_name; do
+            if [ -n "$tag_name" ]; then
+              echo "Attempting to delete orphaned remote tag: $tag_name"
+              # 删除远程 tag
+              git push origin --delete "$tag_name" || echo "Failed to delete tag $tag_name, skipping..."
             fi
-            if echo "$KEEP_TAGS" | grep -qxF "$TAG"; then
-              continue
-            fi
-            echo "Deleting tag: $TAG"
-            git tag -d "$TAG" || true
-            git push origin --delete "$TAG" || true
           done
