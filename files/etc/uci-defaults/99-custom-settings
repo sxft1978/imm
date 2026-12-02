@@ -54,13 +54,14 @@ uci commit network
 # 追加镜像源到 UCI 配置 (防止重复添加)
 uci add_list dockerd.globals.registry_mirrors='https://docker.xuanyuan.me' || true
 uci add_list dockerd.globals.registry_mirrors='https://docker.1ms.run' || true
+uci add_list dockerd.globals.registry_mirrors='https://docker.m.daocloud.io' || true
 # 提交 Docker 配置
 uci commit dockerd
 
 # ==================== 6. 重启服务使配置生效 ====================
 /etc/init.d/network restart
  如果固件中默认开启了 Docker，可以在此处重启它
-/etc/init.d/dockerd restart
+#/etc/init.d/dockerd restart
 
 
 exit 0
