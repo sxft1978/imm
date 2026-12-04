@@ -93,6 +93,10 @@ inject_banip
 # 4. 配置 SSH 双端口
 configure_ssh
 
+# 5.ssrp需要的依赖包
+inject_feed "https://github.com/coolsnowwolf/packages.git" "feeds/packages/net" \
+    "net/3proxy"
+
 chmod +x $PATCHES_SRC_DIR/openwrt/files/etc/uci-defaults/99-custom-settings
 
 echo "✅ 全部构建增强配置完成"
