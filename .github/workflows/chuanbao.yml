@@ -92,7 +92,7 @@ jobs:
         run: |
           cd openwrt 
           ./scripts/feeds install -a
-           ls ./feeds/packages/lang/
+           ls ./feeds/packages/net/
 
       - name: Load custom configuration
         run: |
