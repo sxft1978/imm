@@ -58,6 +58,7 @@ echo ">>> feeds.conf 已同步 <<<"
 # 第二步：克隆指定插件到源码 package/custom_packages
 # ==========================================================
 cd "$OPENWRT_DIR" || { echo "❌ 无法进入源码目录: $OPENWRT_DIR"; exit 1; }
+rm -rf package/custom_packages
 mkdir -p package/custom_packages
 
 clone_pkg() {
