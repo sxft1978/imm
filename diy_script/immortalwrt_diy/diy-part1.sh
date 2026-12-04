@@ -10,7 +10,7 @@
 # 仓库里你固定的那个 feeds 源清单（FEEDS_CONF 在 .yml 里定义）
 SRC="${GITHUB_WORKSPACE}/${FEEDS_CONF}"
 # clone 下来的源码目录（优先用 SOURCE_DIR 变量，没定义则退回 openwrt）
-OPENWRT_DIR="${GITHUB_WORKSPACE}/${SOURCE_DIR:-openwrt}"
+OPENWRT_DIR="${GITHUB_WORKSPACE}/${SOURCE_DIR:openwrt}"
 # 写入目标：源码自带的 feeds 默认配置
 DST="${OPENWRT_DIR}/feeds.conf.default"
 
