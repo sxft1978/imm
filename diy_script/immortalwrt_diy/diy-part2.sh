@@ -94,8 +94,8 @@ inject_banip
 configure_ssh
 
 # 5.ssrp需要的依赖包
-inject_feed "https://github.com/coolsnowwolf/packages.git" "feeds/packages/net" \
-    "net/3proxy"
+#inject_feed "https://github.com/coolsnowwolf/packages.git" "feeds/packages/net" \
+#    "net/3proxy"
 
 chmod +x $PATCHES_SRC_DIR/openwrt/files/etc/uci-defaults/99-custom-settings
 
