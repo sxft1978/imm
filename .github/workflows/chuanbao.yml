@@ -103,6 +103,7 @@ jobs:
           df -hT
           cat -A feeds.conf
           ls feeds/packages/net/
+          ls feeds/packages/lang/
    
       - name: Get architecture
         working-directory: ${{ github.workspace }}/openwrt
