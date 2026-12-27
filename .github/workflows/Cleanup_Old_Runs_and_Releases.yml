@@ -1,8 +1,9 @@
-name: 清理旧Runs and Releases
+
+name: 清理旧Runs和Releases
 
 on:
   schedule:
-    - cron: '0 0 * * *'   # 每天北京时间 08:00 自动执行，可按需改
+    - cron: '0 0 * * *'   # 每天 UTC 00:00（北京时间 08:00）自动执行，可按需改
   workflow_dispatch:
     inputs:
       keep_runs:
@@ -15,10 +16,16 @@ on:
         required: false
         default: "3"
         type: string
+      keep_sha256:
+        description: "保留最近多少个sha256容器版本"
+        required: false
+        default: "3"
+        type: string
 
 permissions:
   contents: write
   actions: write
+  packages: write
 
 jobs:
   cleanup:
@@ -29,6 +36,7 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
+      # 1. 清理旧的工作流运行记录（Runs）
       - name: Cleanup old workflow runs
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -40,32 +48,32 @@ jobs:
             | tail -n +"$(( KEEP_RUNS + 1 ))" \
             | xargs -r -I {} gh run delete {}
 
-       # 2. 清理旧的 Releases 及其关联的 Tags (保留最近 3 个)
+      # 2. 清理旧的 Releases 及其关联的 Tags（保留数量由输入框控制）
       - name: Cleanup old releases and tags
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          KEEP_RELEASES: 3
+          KEEP_RELEASES: ${{ inputs.keep_releases || '3' }}
         run: |
           echo "Fetching releases and deleting old ones..."
-          gh release list --limit 200 --json name \
-            --jq '.[].name' \
+          gh release list --limit 200 --json tagName \
+            --jq '.[].tagName' \
             | tail -n +"$(( KEEP_RELEASES + 1 ))" \
-            | while read -r release_name; do
-                if [ -n "$release_name" ]; then
-                  echo "Attempting to delete release and tag: $release_name"
+            | while read -r tag_name; do
+                if [ -n "$tag_name" ]; then
+                  echo "Attempting to delete release and tag: $tag_name"
                   # --cleanup-tag 参数会同时删除 release 和对应的远端 tag
                   # || true 确保即使某个 release 删除失败，脚本也不会中断退出
-                  gh release delete "$release_name" --cleanup-tag -y || echo "Failed to delete $release_name, skipping..."
+                  gh release delete "$tag_name" --cleanup-tag -y || echo "Failed to delete $tag_name, skipping..."
                 fi
               done
 
-      # 3. 清理孤立的远程 Tags (没有对应 Release 的旧 tags)
+      # 3. 清理孤立的远程 Tags（没有对应 Release 的旧 tags）
       - name: Cleanup orphaned remote tags
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          KEEP_TAGS: 3
+          KEEP_TAGS: ${{ inputs.keep_releases || '3' }}
         run: |
           echo "Fetching remote tags and deleting orphaned ones..."
           # 获取所有远程 tags，按创建时间倒序排列，跳过保留的数量
@@ -76,12 +84,46 @@ jobs:
               git push origin --delete "$tag_name" || echo "Failed to delete tag $tag_name, skipping..."
             fi
           done
-          
-      # 4. 清理旧的容器及其关联的 sha256(保留最近 3 个)    
-      - name: Cleanup old openwrt-base-cache-immortalwrt-x86
-        uses: actions/delete-package-versions@v5
-        with: 
-          package-name: 'openwrt-base-cache-immortalwrt-x86' # 替换成你截图里的包名
-          package-type: 'container'
-          min-versions-to-keep: 5 # 保留最新的5个版本，其余全删
-          delete-only-untagged-versions: 'true' # 只删没有标签的（即那些sha256开头的）
+
+      # 4. 纯原生 API 清理旧的容器及其关联的 sha256（保留数量由输入框控制）
+      - name: Cleanup old containers via GitHub API
+        env:
+          # 调用网页上输入的保留数量，如果没填默认保留 3 个
+          KEEP_COUNT: ${{ inputs.keep_sha256 || '3' }}
+          # 您的包名
+          PACKAGE_NAME: 'openwrt-base-cache-immortalwrt-x86'
+          # 权限 Token
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "开始执行原生 API 清理..."
+
+          # 1. 调用 GitHub API 获取所有版本，按时间倒序，并提取出没有标签(untagged)的 Version ID
+          # 这里用 jq 过滤出 metadata.container.tags 长度为 0 的项（即那些 sha256 缓存）
+          VERSIONS=$(curl -s -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/user/packages/container/$PACKAGE_NAME/versions?per_page=100" \
+            | jq -r '.[] | select(.metadata.container.tags | length == 0) | .id')
+
+          # 将获取到的 ID 转换成数组
+          VERSION_ARRAY=($VERSIONS)
+          TOTAL_COUNT=${#VERSION_ARRAY[@]}
+
+          echo "发现 $TOTAL_COUNT 个无标签的 sha256 版本，设定保留数量为 $KEEP_COUNT"
+
+          # 2. 判断是否需要清理
+          if [ "$TOTAL_COUNT" -gt "$KEEP_COUNT" ]; then
+            # 计算需要删除的数量
+            DELETE_COUNT=$((TOTAL_COUNT - KEEP_COUNT))
+            echo "准备删除最旧的 $DELETE_COUNT 个版本..."
+
+            # 3. 循环删除：跳过前 KEEP_COUNT 个，从第 KEEP_COUNT+1 个开始删
+            for id in "${VERSION_ARRAY[@]:$KEEP_COUNT}"; do
+              echo "正在删除 Version ID: $id"
+              curl -s -X DELETE -H "Authorization: Bearer $GH_TOKEN" \
+                -H "Accept: application/vnd.github+json" \
+                "https://api.github.com/user/packages/container/$PACKAGE_NAME/versions/$id"
+            done
+            echo "清理完成！"
+          else
+            echo "当前版本数量未超过保留限制，无需清理。"
+          fi
