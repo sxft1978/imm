@@ -141,6 +141,10 @@ EOF
 #    "lang/golang" \
 #    "lang/rust"
 
+# ssrp需要的依赖包
+inject_feed "https://github.com/coolsnowwolf/packages.git" "feeds/packages/net" \
+    "net/3proxy"
+
 # 2. 清理冲突包 open-app-filter
 echo "🧹 清理冲突包 open-app-filter ..."
 rm -rf ./feeds/packages/net/open-app-filter
