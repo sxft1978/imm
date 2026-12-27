@@ -76,3 +76,10 @@ jobs:
               git push origin --delete "$tag_name" || echo "Failed to delete tag $tag_name, skipping..."
             fi
           done
+      - name: 删除旧的无标签镜像
+        uses: actions/delete-package-versions@v5
+        with: 
+          package-name: 'openwrt-base-cache-immortalwrt-x86' # 替换成你截图里的包名
+          package-type: 'container'
+          min-versions-to-keep: 5 # 保留最新的5个版本，其余全删
+          delete-only-untagged-versions: 'true' # 只删没有标签的（即那些sha256开头的）
