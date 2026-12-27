@@ -231,6 +231,9 @@ jobs:
           split -b 1200M ../openwrt.tar.gz ../openwrt-part-
           echo ">>> 分割后的分片列表："
           ls -lh ../openwrt-part-*
+          # 排除 dl 目录打包
+          tar -czvf ../openwrt_no_dl.tar.gz --exclude='dl' .
+          ls -lh ../
 
       - name: Create and push tag
         run: |
@@ -252,6 +255,15 @@ jobs:
         uses: ncipollo/release-action@v1
         with:
           artifacts: "openwrt-part-*"
+          tag: ${{ env.TAG }}
+          name: "ImmortalWrt_${{ env.SOURCE_DIR }}_X86_64"
+          body: "自动编译的固件包"
+          allowUpdates: true
+          
+      - name: Create Release and upload openwrt
+        uses: ncipollo/release-action@v1
+        with:
+          artifacts: "openwrt_no_dl"
           tag: ${{ env.TAG }}
           name: "ImmortalWrt_${{ env.SOURCE_DIR }}_X86_64"
           body: "自动编译的固件包"
