@@ -76,7 +76,7 @@ jobs:
               git push origin --delete "$tag_name" || echo "Failed to delete tag $tag_name, skipping..."
             fi
           done
-      - name: 删除旧的无标签镜像
+      - name: Cleanup old openwrt-base-cache-immortalwrt-x86
         uses: actions/delete-package-versions@v5
         with: 
           package-name: 'openwrt-base-cache-immortalwrt-x86' # 替换成你截图里的包名
