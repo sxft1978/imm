@@ -254,17 +254,9 @@ jobs:
       - name: Create Release and upload openwrt
         uses: ncipollo/release-action@v1
         with:
-          artifacts: "openwrt-part-*"
+          artifacts: "openwrt-part-*,openwrt_no_dl.tar.gz"
           tag: ${{ env.TAG }}
           name: "ImmortalWrt_${{ env.SOURCE_DIR }}_X86_64"
           body: "自动编译的固件包"
           allowUpdates: true
           
-      - name: Create Release and upload openwrt
-        uses: ncipollo/release-action@v1
-        with:
-          artifacts: "openwrt_no_dl"
-          tag: ${{ env.TAG }}
-          name: "ImmortalWrt_${{ env.SOURCE_DIR }}_X86_64"
-          body: "自动编译的固件包"
-          allowUpdates: true
