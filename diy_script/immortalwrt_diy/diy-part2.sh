@@ -19,6 +19,7 @@ else
 fi
 # 清理可能存在的临时残留
 rm -rf temp_repo
+mkdir-p  feeds/packages/lang/rust
 
 # 定义核心注入函数
 inject_feed() {
@@ -129,6 +130,7 @@ exit 0
 EOF
 
     chmod +x "$uci_dir/99-custom-ssh-config"
+    
     echo "  ✅ SSH 双端口配置完成"
 }
 
