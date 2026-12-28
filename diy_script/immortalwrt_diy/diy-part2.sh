@@ -125,7 +125,9 @@ EOF
 
 # 1. 注入 golang / rust 包
 inject_feed "https://github.com/coolsnowwolf/packages.git" "feeds/packages/lang" "lang/rust"
+inject_feed "https://github.com/openwrt/packages.git" "feeds/packages/lang" "lang/golang"
 ./scripts/feeds install -a
+    
 
 # ssrp需要的依赖包
 inject_feed "https://github.com/coolsnowwolf/packages.git" "feeds/packages/net" \
