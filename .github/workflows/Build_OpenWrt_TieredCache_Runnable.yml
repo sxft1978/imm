@@ -104,6 +104,7 @@ jobs:
         run: |
           cd ${{ env.SOURCE_DIR }}
           ./scripts/feeds install -a
+          mkdir -p  ./feeds/packages/lang/rust
           
       - name: Run DIY Part 2 Script 
         run: |
@@ -112,7 +113,6 @@ jobs:
            if [ -f "$GITHUB_WORKSPACE/${{ env.DIY_P2_SH }}" ]; then
             chmod +x $GITHUB_WORKSPACE/${{ env.DIY_P2_SH }}
             cd ${{ env.SOURCE_DIR }}
-            mkdir -p  $GITHUB_WORKSPACE/${{ env.SOURCE_DIR }}/feeds/packages/lang/rust
             $GITHUB_WORKSPACE/${{ env.DIY_P2_SH }}
            else
            echo "未找到 ${{ env.DIY_P2_SH }}，跳过"
