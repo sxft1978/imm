@@ -19,7 +19,7 @@ else
 fi
 # 清理可能存在的临时残留
 rm -rf temp_repo
-mkdir-p  feeds/packages/lang/rust
+mkdir -p  feeds/packages/lang/rust
 
 # 定义核心注入函数
 inject_feed() {
