@@ -139,6 +139,7 @@ EOF
 # ============================================================
 
 # 1. 注入 golang / rust 包
+mkdir -p feeds/packages/lang/rust
 inject_feed "https://github.com/coolsnowwolf/packages.git" "feeds/packages/lang" \
 #    "lang/golang"
    "lang/rust"
