@@ -8,3 +8,5 @@ src-git passwall https://github.com/Openwrt-Passwall/openwrt-passwall.git;main
 src-git passwall2 https://github.com/Openwrt-Passwall/openwrt-passwall2.git;main
 src-git helloworld https://github.com/fw876/helloworld.git;master
 src-git OpenClash https://github.com/vernesong/OpenClash.git;master
+src-git ghfu https://github.com/smallprogram/openwrt-ghfu.git
+src-git accesspolicycontroller https://github.com/smallprogram/openwrt-access-policy-controller.git
