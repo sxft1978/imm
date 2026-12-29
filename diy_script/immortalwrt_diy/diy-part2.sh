@@ -124,9 +124,10 @@ EOF
 # ============================================================
 
 # 1. 注入 golang / rust 包
-# inject_feed "https://github.com/coolsnowwolf/packages.git" "feeds/packages/lang" "lang/rust"
-# inject_feed "https://github.com/openwrt/packages.git" "feeds/packages/lang" "lang/golang"
-#./scripts/feeds install -a 
+inject_feed "https://github.com/coolsnowwolf/packages.git" "feeds/packages/lang" "lang/rust"
+inject_feed "https://github.com/openwrt/packages.git" "feeds/packages/lang" "lang/golang"
+inject_feed "https://github.com/coolsnowwolf/packages.git" "feeds/packages/net"  "net/3proxy"
+./scripts/feeds install -a 
 
 
 # 2. 清理冲突包 open-app-filter
@@ -141,8 +142,8 @@ inject_banip
 configure_ssh
 
 # 5.ssrp需要的依赖包
-inject_feed "https://github.com/coolsnowwolf/packages.git" "feeds/packages/net"  "net/3proxy"
-./scripts/feeds install -a 
+#inject_feed "https://github.com/coolsnowwolf/packages.git" "feeds/packages/net"  "net/3proxy"
+#./scripts/feeds install -a 
 
 chmod +x $PATCHES_SRC_DIR/openwrt/files/etc/uci-defaults/99-custom-settings
 
