@@ -437,7 +437,8 @@ jobs:
              # make -j$(nproc) V=s
              make -j1 V=sc
           else
-              make -j$(nproc)
+             # make -j$(nproc)
+             make -j1 V=sc
           fi
           MAKE_EXIT_CODE=$?
           exit $MAKE_EXIT_CODE
