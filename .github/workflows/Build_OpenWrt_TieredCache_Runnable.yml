@@ -434,7 +434,8 @@ jobs:
           cd /workdir/${{ env.SOURCE_DIR }}
           df -h
           if [[ ${{ fromJSON(github.run_attempt) }} == 3 ]]; then
-              make -j$(nproc) V=s
+             # make -j$(nproc) V=s
+             make -j1 V=sc
           else
               make -j$(nproc)
           fi
